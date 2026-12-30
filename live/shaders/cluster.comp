@@ -1,0 +1,23 @@
+#version 430 core
+layout(local_size_x=4,local_size_y=3,local_size_z=4) in;
+layout(r32ui,binding=1) writeonly uniform uimage3D clusters;
+uniform int numLights;
+uniform vec4 points[48];
+uniform vec3 eye,forward,rightDir,upDir;
+uniform float aspect,focal;
+void main(){
+ ivec3 tile=ivec3(gl_GlobalInvocationID);
+ vec2 s=vec2(aspect,1.)/focal;
+ vec2 minXY=(vec2(tile.xy)/vec2(8.,4.5)-1.)*s;
+ vec2 maxXY=minXY+s/vec2(8.,4.5);
+ float z0=.04*pow(5000.,float(tile.z)/24.),z1=.04*pow(5000.,float(tile.z+1)/24.);
+ vec3 lo=vec3(min(minXY*z0,minXY*z1),z0),hi=vec3(max(maxXY*z0,maxXY*z1),z1);
+ uint mask=0u;
+ for(int i=0;i<numLights;i++){
+  vec4 l=points[2*i];vec3 d=l.xyz-eye;
+  vec3 p=vec3(dot(d,rightDir),dot(d,upDir),dot(d,forward));
+  vec3 q=p-clamp(p,lo,hi);
+  if(dot(q,q)<=l.w*l.w)mask|=1u<<i;
+ }
+ imageStore(clusters,tile,uvec4(mask));
+}

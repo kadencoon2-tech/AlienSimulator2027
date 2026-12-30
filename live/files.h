@@ -1,0 +1,17 @@
+static const wchar_t *resources[]={
+L"node.exe",
+L"simulation.cjs",
+L"Notices.txt",
+L"Lighting/brdf.ktx",
+L"Lighting/golden_irradiance.ktx",
+L"Lighting/golden_specular.ktx",
+L"shaders/cluster.comp",
+L"shaders/depth.comp",
+L"shaders/depth.frag",
+L"shaders/finish.frag",
+L"shaders/scene.frag",
+L"shaders/scene.vert",
+L"shaders/sky.frag",
+L"shaders/sky.vert",
+L"shaders/visibility.comp",
+NULL};

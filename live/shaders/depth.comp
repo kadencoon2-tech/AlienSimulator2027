@@ -1,0 +1,17 @@
+#version 430 core
+layout(local_size_x=8,local_size_y=8) in;
+layout(r32f,binding=0) writeonly uniform image2D outputZ;
+uniform sampler2D sourceZ;
+uniform int level;
+void main(){
+ ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+ if(any(greaterThanEqual(p,imageSize(outputZ))))return;
+ int k=level<0?4:2,src=max(0,level);
+ ivec2 size=textureSize(sourceZ,src);
+ float z=0.;
+ for(int j=0;j<k;j++)for(int i=0;i<k;i++){
+  ivec2 a=p*k+ivec2(i,j);
+  z=max(z,any(greaterThanEqual(a,size))?1.:texelFetch(sourceZ,a,src).r);
+ }
+ imageStore(outputZ,p,vec4(z));
+}

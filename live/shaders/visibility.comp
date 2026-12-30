@@ -1,0 +1,37 @@
+#version 430 core
+layout(local_size_x=64) in;
+struct Item {float field[20];};
+struct Command {uint count,instances,first,baseVertex,baseInstance;};
+layout(std430,binding=0) readonly buffer Scene {Item rows[];};
+layout(std430,binding=1) writeonly buffer Visible {Item compacted[];};
+layout(std430,binding=2) buffer Commands {Command cmds[];};
+uniform sampler2D pyramid;
+uniform vec3 eye,forward,rightDir,upDir;
+uniform float aspect,focal;
+uniform int objects;
+uniform vec3 viewport;
+void main(){
+ uint id=gl_GlobalInvocationID.x;if(id>=uint(objects))return;
+ Item o=rows[id];uint mesh=uint(o.field[19]);
+ vec3 center=vec3(o.field[0],o.field[1],o.field[2])-eye;
+ vec3 size=vec3(o.field[3],o.field[4],o.field[5]);
+ float r=length(size)*.92+.08;
+ vec3 c=vec3(dot(center,rightDir),dot(center,upDir),dot(center,forward));
+ vec2 slope=vec2(aspect,1.)/focal;
+ if(c.z+r<.04||c.z-r>195.||any(greaterThan(abs(c.xy),c.z*slope+r*sqrt(1.+slope*slope))))return;
+ // Enclose all eight corners of the conservative view-space box.
+ if(c.z>r+.05){
+  vec2 lo=c.xy-vec2(r),hi=c.xy+vec2(r);
+  lo=min(lo/(c.z-r),lo/(c.z+r));hi=max(hi/(c.z-r),hi/(c.z+r));
+  vec2 a=clamp(.5+.5*lo/slope,0.,1.)*viewport.xy;
+  vec2 b=clamp(.5+.5*hi/slope,0.,1.)*viewport.xy;
+  int lod=int(clamp(ceil(log2(max(1.,max(b.x-a.x,b.y-a.y)*.25))),0.,viewport.z));
+  float scale=.25/exp2(float(lod));ivec2 upper=textureSize(pyramid,lod)-1;
+  ivec2 i=min(ivec2(a*scale),upper),j=min(ivec2(b*scale),upper);
+  float z=max(max(texelFetch(pyramid,i,lod).r,texelFetch(pyramid,j,lod).r),
+              max(texelFetch(pyramid,ivec2(i.x,j.y),lod).r,texelFetch(pyramid,ivec2(j.x,i.y),lod).r));
+  if(1.0002-.04/(c.z-r)>z+.000012)return;
+ }
+ uint slot=atomicAdd(cmds[mesh].instances,1);
+ compacted[cmds[mesh].baseInstance+slot]=o;
+}

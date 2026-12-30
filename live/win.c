@@ -1,0 +1,79 @@
+#include "voyage.c"
+static int active,full,quit;
+static RECT saved;
+
+static void fullscreen(HWND w){
+ full=!full;
+ if(full){
+  GetWindowRect(w,&saved);
+  MONITORINFO m={0};m.cbSize=sizeof m;GetMonitorInfo(MonitorFromWindow(w,MONITOR_DEFAULTTONEAREST),&m);
+  RECT r=m.rcMonitor;
+  SetWindowLong(w,GWL_STYLE,WS_POPUP|WS_VISIBLE);
+  SetWindowPos(w,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_FRAMECHANGED);
+ }else{
+  SetWindowLong(w,GWL_STYLE,WS_OVERLAPPEDWINDOW|WS_VISIBLE);
+  SetWindowPos(w,NULL,saved.left,saved.top,saved.right-saved.left,saved.bottom-saved.top,SWP_FRAMECHANGED|SWP_NOZORDER);
+ }
+}
+static void center(HWND w,POINT *p){
+ RECT r;GetClientRect(w,&r);p->x=r.right/2;p->y=r.bottom/2;ClientToScreen(w,p);
+}
+#include "host.h"
+#include "overlay.h"
+#include "audio.h"
+static LRESULT CALLBACK events(HWND w,UINT m,WPARAM k,LPARAM l){
+ switch(m){
+ case WM_CLOSE:quit=1;return 0;
+ case WM_ACTIVATE:
+  active=LOWORD(k)!=WA_INACTIVE;
+  if(active){POINT p;center(w,&p);SetCursorPos(p.x,p.y);}
+  return 0;
+ case WM_SETCURSOR:if(active&&LOWORD(l)==HTCLIENT){SetCursor(NULL);return TRUE;}break;
+ case WM_MOUSEWHEEL:wheel-=GET_WHEEL_DELTA_WPARAM(k);return 0;
+ case WM_LBUTTONDOWN:latched[VK_LBUTTON]=1;return 0;
+ case WM_RBUTTONDOWN:latched[VK_RBUTTON]=1;return 0;
+ case WM_SYSKEYDOWN:case WM_KEYDOWN:
+  if(l&(1L<<30))break;
+  if(k==VK_F11||(m==WM_SYSKEYDOWN&&k==VK_RETURN)){fullscreen(w);return 0;}
+  if(k==VK_ESCAPE){if(guide)guide=0;else quit=1;return 0;}
+  if(k=='H'){guide=!guide;memset(latched,0,sizeof latched);return 0;}
+  if(k==VK_F7){
+   if(MessageBoxW(w,L"Replace this island's progress with Voyage02/import.json?",L"Import matching save",MB_YESNO|MB_DEFBUTTON2)!=IDYES)return 0;
+   latched[VK_F7]=1;return 0;
+  }
+  if(k=='M'){muted=!muted;return 0;}
+  if(k<256&&!guide)latched[k]=1;
+  break;
+ }
+ return DefWindowProc(w,m,k,l);
+}
+int WINAPI WinMain(HINSTANCE app,HINSTANCE old,LPSTR args,int show){
+ SetProcessDPIAware();
+ if(!strncmp(args,"--seed=",7))SetEnvironmentVariableA("VOYAGE_SEED",args+7);
+ unpack();launch();
+ WNDCLASSA wc={0};wc.style=CS_OWNDC;wc.lpfnWndProc=events;wc.hInstance=app;wc.lpszClassName="VoyageNative";
+ RegisterClassA(&wc);
+ HWND w=CreateWindowA(wc.lpszClassName,"Alien Simulator   /   Voyage 0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,NULL,NULL,app,NULL);
+ if(!w)fail("Window creation failed");
+ HDC dc=GetDC(w);PIXELFORMATDESCRIPTOR pf={0};pf.nSize=sizeof pf;pf.nVersion=1;
+ pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;pf.cDepthBits=24;
+ if(!SetPixelFormat(dc,ChoosePixelFormat(dc,&pf),&pf))fail("Pixel format unavailable");
+ HGLRC rc=wglCreateContext(dc);if(!rc||!wglMakeCurrent(dc,rc))fail("OpenGL unavailable");
+ loadGL();
+ typedef BOOL(WINAPI *Sync)(int);
+ Sync sync=(Sync)wglGetProcAddress("wglSwapIntervalEXT");if(sync)sync(1);
+ ShowWindow(w,SW_SHOW);fullscreen(w);UpdateWindow(w);
+ makeFont(dc);init();audioStart();int ready=0;
+ LARGE_INTEGER freq,last,t;QueryPerformanceFrequency(&freq);QueryPerformanceCounter(&last);
+ MSG msg;
+ while(!quit){
+  while(PeekMessage(&msg,NULL,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
+  if(!active||IsIconic(w)){Sleep(30);continue;}
+  RECT r;GetClientRect(w,&r);if(!r.right||!r.bottom)continue;
+  QueryPerformanceCounter(&t);float dt=fminf(.05f,(float)(t.QuadPart-last.QuadPart)/freq.QuadPart);last=t;
+  if(!guide||!ready){updateGame(w,dt,r.right,r.bottom);ready=1;audioStep();}
+  else{POINT p;center(w,&p);SetCursorPos(p.x,p.y);}
+  frame(r.right,r.bottom,seconds);overlay();SwapBuffers(dc);
+ }
+ audioStop();wglMakeCurrent(NULL,NULL);wglDeleteContext(rc);ReleaseDC(w,dc);DestroyWindow(w);return 0;
+}

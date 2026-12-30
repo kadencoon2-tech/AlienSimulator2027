@@ -1,0 +1,6 @@
+*.exe
+*.so
+sample.bin
+__pycache__/
+*.pdb
+*.obj
