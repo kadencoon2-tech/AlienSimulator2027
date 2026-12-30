@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict')
+;(async()=>{
+ const sim=await require('./simulation.cjs')()
+ const step=(buttons=0,y=0,rt=0)=>sim.tick({keys:[],w:1920,h:1080,wheel:0,dt:1/60,dx:0,dy:0,pad:[buttons,0,y,0,0,0,rt]})
+ if(process.env.VOYAGE_AUDIO_TEST)assert(sim.state().audio)
+ let z=sim.state().z
+ for(let i=0;i<24;i++)step(0,32767)
+ assert(Math.abs(sim.state().z-z)>.06)
+ step(16384);step(0,0,255);step();assert.equal(sim.state().vyra,'out')
+ step(8192);assert(sim.state().flight);step();step(8192);step()
+ assert.equal(step(32).readFloatLE(48),1)
+ step();step(2);step();assert.equal(step(8192).readFloatLE(48),0)
+ sim.pause(true);sim.pause(false);sim.dispose()
+ console.log('PASS sticks, VYRA, flight, chart and pause')
+})().catch(e=>{console.error(e);process.exit(1)})

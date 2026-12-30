@@ -13,6 +13,6 @@ const rapier=read('vendor/rapier.cjs').split('//# sourceMappingURL=')[0]
 const shell=fs.readFileSync('bridge.cjs','utf8')
 const output=shell.replace('/*EMBED*/',()=>[
  'const RAPIER={};((exports)=>{'+rapier+'})(RAPIER)',
- pre,read('indexer.js'),read('vyraArt.js'),adapted].join('\n;\n'))
+ pre,fs.readFileSync('mix.js','utf8'),read('indexer.js'),read('vyraArt.js'),adapted].join('\n;\n'))
 if(/data:image\/jpeg|family\.jpg|<html/i.test(output))throw Error('Unexpected media')
 fs.writeFileSync('simulation.cjs',output)

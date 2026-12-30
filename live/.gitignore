@@ -4,3 +4,4 @@ sample.bin
 __pycache__/
 *.pdb
 *.obj
+*.node

@@ -1,7 +1,7 @@
 from pathlib import Path
 import struct,hashlib
 from pack import items
-p=Path('AlienSimulator_Voyage_0.2.exe')
+p=Path('AlienSimulator_Voyage_0.3.exe')
 with p.open('rb') as f:
  assert f.read(2)==b'MZ'
  f.seek(60);f.seek(struct.unpack('<I',f.read(4))[0])

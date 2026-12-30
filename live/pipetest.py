@@ -16,7 +16,7 @@ with TemporaryDirectory() as tmp:
   p.stdin.flush()
   magic,base,total,refresh,poses,lights,ui,fp=struct.unpack('<8I',read(32))
   assert magic==0x32594f56 and total>=fp>=base and poses
-  read(48);labels=read(600);read(lights*32)
+  read(80);read(48);labels=read(600);read(lights*32)
   read(28*struct.unpack('<I',read(4))[0])
   for i in range(poses):
    off,size=struct.unpack('<II',read(8))

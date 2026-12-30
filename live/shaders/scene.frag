@@ -1,7 +1,7 @@
 #version 330 core
-in vec3 P,N,base;
+in vec3 P,N,base,localPos;
 flat in int mat;
-uniform sampler2D depthMap;
+uniform sampler2D depthMap,normalMap;
 #ifdef VOY_HANDLES
 layout(bindless_sampler) uniform samplerCube probes[2];
 layout(bindless_sampler) uniform sampler2D integralTex;
@@ -21,6 +21,12 @@ uniform vec4 points[48];
 uniform vec3 sun,eye;
 uniform float seconds;
 out vec4 result;
+uniform int customSky;
+uniform sampler2D panorama;
+vec3 environment(vec3 d,float mip){
+ vec2 st=vec2(.5+atan(d.x,d.z)*.15915494,.5-asin(clamp(d.y,-1.,1.))*.31830989);
+ return textureLod(panorama,st,mip).rgb;
+}
 float hash(vec3 p){
  p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
 }
@@ -57,6 +63,15 @@ float visibility(float nl){
  return lit/9.;
 }
 float G(float x,float k){return x/(x*(1.-k)+k);}
+vec3 cook(vec3 a,vec3 n,vec3 v,vec3 l,float m,float r){
+ vec3 h=normalize(v+l);
+ float nl=max(dot(n,l),0.),nv=max(dot(n,v),.001),nh=max(dot(n,h),0.);
+ float alpha=r*r,k=(r+1.)*(r+1.)*.125,b=nh*nh*(alpha*alpha-1.)+1.;
+ float D=alpha*alpha/(3.14159*b*b);
+ vec3 f0=mix(vec3(.04),a,m);
+ vec3 F=f0+(1.-f0)*pow(clamp(1.-dot(h,v),0.,1.),5.);
+ return nl*((1.-F)*(1.-m)*a/3.14159+D*G(nv,k)*G(nl,k)*F/max(.0001,4.*nv*nl));
+}
 void main(){
  vec3 v=normalize(eye-P),n=normalize(N);
  if(dot(n,v)<0.)n=-n;
@@ -73,13 +88,12 @@ void main(){
  float fade=1.-smoothstep(1.,7.,distance(eye,P));
  a*=1.+grain*.14*fade;
  if(mat>=30)a*=1.+.09*fade*sin(P.y*460.)*cos((P.x+P.z)*340.);
- vec3 h=normalize(v+sun);
- float nl=max(dot(n,sun),0.),nv=max(dot(n,v),.001),nh=max(dot(n,h),0.);
- float alpha=r*r,k=(r+1.)*(r+1.)*.125,b=nh*nh*(alpha*alpha-1.)+1.;
- float D=alpha*alpha/(3.14159*b*b);
+ vec3 T=normalize(cross(abs(n.y)<.95?vec3(0,1,0):vec3(1,0,0),n)),B=cross(n,T);
+ vec2 mapUV=vec2(dot(localPos,T),dot(localPos,B))*(mat>=30?2.6:1.1);
+ vec3 bump=texture(normalMap,mapUV).xyz*2.-1.;
+ n=normalize(n+(T*bump.x+B*bump.y)*fade*(mat>=30?.48:mat==16?.16:.09));
+ float nl=max(dot(n,sun),0.),nv=max(.001,dot(n,v));
  vec3 f0=mix(vec3(.04),a,m);
- vec3 F=f0+(1.-f0)*pow(max(1.-dot(h,v),0.),5.);
- vec3 spec=D*G(nv,k)*G(nl,k)*F/max(.0001,4.*nv*nl);
  vec3 env=.065+.68*texture(irradianceMap,n).rgb;
  vec3 refl=reflect(-v,n);
  vec3 radiance=textureLod(radianceMap,refl,r*8.).rgb;
@@ -87,8 +101,12 @@ void main(){
   vec3 axis=normalize(cross(n,vec3(.01,1.,.02)))*.14;
   radiance=.5*radiance+.25*(textureLod(radianceMap,refl+axis,r*8.).rgb+textureLod(radianceMap,refl-axis,r*8.).rgb);
  }
+ if(customSky!=0){
+  env=.05+.68*environment(n,7.);
+  radiance=environment(refl,8.*r);
+ }
  vec2 lut=texture(brdfLUT,vec2(nv,r)).rg;
- vec3 c=a*env+((1.-F)*(1.-m)*a/3.14159+spec)*nl*visibility(nl)*vec3(4.8,3.42,2.14);
+ vec3 c=a*env*(1.-m)*(1.-f0)+cook(a,n,v,sun,m,r)*visibility(nl)*vec3(4.8,3.42,2.14);
  c+=radiance*(f0*lut.x+lut.y);
  if(mat==16||mat==13)c+=a*vec3(.45,.22,.15)*pow(max(dot(v,-sun),0.),3.)*(1.-nl);
  c*=mix(vec3(1),vec3(.09,.16,.32),night);
@@ -104,7 +122,7 @@ void main(){
   float q=dot(d,d);
   if(q<l.w*l.w){
    float weight=max(0.,1.-q/(l.w*l.w));
-   c+=power.rgb*power.w*weight*weight*(a+.05)*(.12+max(dot(n,normalize(d)),0.))/(1.+q);
+   c+=power.rgb*power.w*weight*weight*(a*.05+2.4*cook(a,n,v,normalize(d),m,r))/(1.+q);
   }
  }
  if(mat==6||mat==27||mat==29)c+=a*3.;
@@ -118,5 +136,5 @@ void main(){
   }
   air+=vec3(.14,.10,.06)*shafts*pow(max(0.,dot(-v,sun)),4.)*(1.-night);
  }
- result=vec4(mix(c,air,fog),1);
+ result=vec4(mix(c,air,fog),(mat==6||mat==27||mat==29)?1.-fog:0.);
 }

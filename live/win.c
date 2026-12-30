@@ -19,6 +19,7 @@ static void center(HWND w,POINT *p){
  RECT r;GetClientRect(w,&r);p->x=r.right/2;p->y=r.bottom/2;ClientToScreen(w,p);
 }
 #include "host.h"
+#include "metrics.h"
 #include "overlay.h"
 #include "audio.h"
 static LRESULT CALLBACK events(HWND w,UINT m,WPARAM k,LPARAM l){
@@ -41,6 +42,11 @@ static LRESULT CALLBACK events(HWND w,UINT m,WPARAM k,LPARAM l){
    if(MessageBoxW(w,L"Replace this island's progress with Voyage02/import.json?",L"Import matching save",MB_YESNO|MB_DEFBUTTON2)!=IDYES)return 0;
    latched[VK_F7]=1;return 0;
   }
+  if(k=='I'){chooseSky(w);return 0;}
+  if(k=='O'){customSky=0;return 0;}
+  if(k==VK_F8){countFrames=0;capturing=stats=1;return 0;}
+  if(k==VK_F9){exportTimes();return 0;}
+  if(k==VK_F3){stats=!stats;return 0;}
   if(k=='M'){muted=!muted;return 0;}
   if(k<256&&!guide)latched[k]=1;
   break;
@@ -53,7 +59,7 @@ int WINAPI WinMain(HINSTANCE app,HINSTANCE old,LPSTR args,int show){
  unpack();launch();
  WNDCLASSA wc={0};wc.style=CS_OWNDC;wc.lpfnWndProc=events;wc.hInstance=app;wc.lpszClassName="VoyageNative";
  RegisterClassA(&wc);
- HWND w=CreateWindowA(wc.lpszClassName,"Alien Simulator   /   Voyage 0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,NULL,NULL,app,NULL);
+ HWND w=CreateWindowA(wc.lpszClassName,"Alien Simulator   /   Voyage 0.3",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,NULL,NULL,app,NULL);
  if(!w)fail("Window creation failed");
  HDC dc=GetDC(w);PIXELFORMATDESCRIPTOR pf={0};pf.nSize=sizeof pf;pf.nVersion=1;
  pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;pf.cDepthBits=24;
@@ -68,12 +74,28 @@ int WINAPI WinMain(HINSTANCE app,HINSTANCE old,LPSTR args,int show){
  MSG msg;
  while(!quit){
   while(PeekMessage(&msg,NULL,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
+  if(active)pollController();
+  pauseSound(!active||IsIconic(w)||guide);
   if(!active||IsIconic(w)){Sleep(30);continue;}
   RECT r;GetClientRect(w,&r);if(!r.right||!r.bottom)continue;
-  QueryPerformanceCounter(&t);float dt=fminf(.05f,(float)(t.QuadPart-last.QuadPart)/freq.QuadPart);last=t;
+  QueryPerformanceCounter(&t);float rawTime=(float)(t.QuadPart-last.QuadPart)/freq.QuadPart;float dt=fminf(.0833f,rawTime);last=t;
   if(!guide||!ready){updateGame(w,dt,r.right,r.bottom);ready=1;audioStep();}
   else{POINT p;center(w,&p);SetCursorPos(p.x,p.y);}
-  frame(r.right,r.bottom,seconds);overlay();SwapBuffers(dc);
+  outputW=r.right;outputH=r.bottom;
+  static float scale=1,elapsed=0;static int frames=0;
+  float interval=fminf(.2f,rawTime);
+  if(!guide){
+   if(capturing){samples[countFrames++]=rawTime*1000;if(countFrames==1800)exportTimes();}
+   elapsed+=interval;frames++;
+   if(elapsed>.8f){
+    fps=frames/elapsed;
+    if(fps<53&&scale>.76f)scale-=.0625f;
+    else if(fps>59&&scale<1)scale+=.0625f;
+    frames=0;elapsed=0;
+   }
+  }
+  float ratio=scale*fminf(1.f,1440.f/outputH);
+  frame((int)fmaxf(1,roundf(outputW*ratio)),(int)fmaxf(1,roundf(outputH*ratio)),seconds);overlay();SwapBuffers(dc);
  }
  audioStop();wglMakeCurrent(NULL,NULL);wglDeleteContext(rc);ReleaseDC(w,dc);DestroyWindow(w);return 0;
 }

@@ -59,11 +59,12 @@ static void launch(void){
  if(!input)fail("Cannot open simulation stream");
 }
 static int wheel,guide,muted;
+#include "controls.h"
 static unsigned char latched[256];
 static int held(int key){return latched[key]||(key!=VK_F7&&!!(GetAsyncKeyState(key)&0x8000));}
 static void updateGame(HWND w,float dt,int width,int height){
  POINT p,q;center(w,&p);GetCursorPos(&q);SetCursorPos(p.x,p.y);
- char msg[4096];int n=snprintf(msg,sizeof msg,"{\"w\":%d,\"h\":%d,\"dx\":%ld,\"dy\":%ld,\"dt\":%.6f,\"wheel\":%d,\"keys\":[",width,height,q.x-p.x,q.y-p.y,dt,wheel);
+ char msg[4096];int n=snprintf(msg,sizeof msg,"{\"w\":%d,\"h\":%d,\"dx\":%ld,\"dy\":%ld,\"dt\":%.6f,\"wheel\":%d,\"mute\":%d,\"pad\":[%u,%d,%d,%d,%d,%u,%u],\"keys\":[",width,height,q.x-p.x,q.y-p.y,dt,wheel,muted,pad.wButtons,pad.sThumbLX,pad.sThumbLY,pad.sThumbRX,pad.sThumbRY,pad.bLeftTrigger,pad.bRightTrigger);
  wheel=0;int first=1;
  #define ADD(code) do{n+=snprintf(msg+n,sizeof(msg)-n,"%s\"%s\"",first?"":",",code);first=0;}while(0)
  for(int k='0';k<='9';k++)if(held(k)){char name[]="Digit0";name[5]=k;ADD(name);}

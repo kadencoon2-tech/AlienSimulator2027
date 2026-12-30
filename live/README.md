@@ -1,6 +1,6 @@
-# Alien Simulator · Voyage 0.2
+# Alien Simulator · Voyage 0.3
 
-Windows x64 development build. Start AlienSimulator_Voyage_0.2.exe. The host unpacks the simulation, runtime, notices, shaders and lighting data to a temporary session under %LOCALAPPDATA%\Voyage02, starts a local Node 22 child process for the simulation and opens fullscreen. It removes the session on normal exit. Allow about 100 MB of working disk space. No network connection or installed Node runtime is needed to play. The file is unsigned. Use Steam's Add a Non-Steam Game option for a local shortcut.
+Windows x64 development build. Start AlienSimulator_Voyage_0.3.exe. The host unpacks the simulation, runtime, notices, shaders and lighting data to a temporary session under %LOCALAPPDATA%\Voyage02, starts a local Node 22 child process for the simulation and opens fullscreen. It removes the session on normal exit. Allow about 100 MB of working disk space. No network connection or installed Node runtime is needed to play. The file is unsigned. Use Steam's Add a Non-Steam Game option for a local shortcut.
 
 ## Try the first five minutes
 
@@ -32,6 +32,16 @@ Run node keys.cjs, python pipetest.py and node replay.cjs. For offscreen Linux t
 
 The offscreen replay checks the live renderer and eight scene states without the Win32 HUD. The Windows executable has been cross-compiled and its payload verified. A Windows gameplay run and RTX performance measurements are outstanding.
 
+## 0.3 controls and rendering
+
+Use an Xbox-compatible XInput controller. The left stick moves and the right stick looks. Click the sticks to sprint and orbit. A interacts, B toggles flight, X equips VYRA and Y switches views. RT casts or uses a tool and LT recalls or inspects. LB descends or crouches and RB jumps or rises. The D-pad cycles tools horizontally and adjusts reach vertically. Start opens the guide. View opens the route chart. On the chart, use the D-pad to select routes, A for wildlife, LB/RB/X for training and B to close.
+
+I imports a local 2:1 Radiance .hdr panorama up to 4096 by 2048. O restores the original sky. Custom panoramas use mipmapped lighting approximations. The default sky uses the original split-sum prefiltered maps. The native pass uses a generated tangent-space normal texture, metallic-roughness Cook–Torrance lighting for sun and local lights, adaptive 3 by 3 PCF, floating-point RGBA16F targets, half-resolution view-space SSAO, an emissive mask for bloom, an ACES filmic fit and the piecewise sRGB transfer function.
+
+F3 shows FPS and internal resolution. F8 starts a frame-interval capture and F9 exports frames.csv under the existing Voyage02 save directory. Recording stops automatically at 1800 frames. Close competing sessions first. The internal render target starts at up to 1440 pixels tall and scales down to 75 percent of that starting resolution under load. UI stays at output resolution. The target is 60 fps. No hardware-specific rate is guaranteed.
+
+The original spatial sound graph and VYRA effects use node-web-audio-api 1.0.7 with the coastal field recording. runtime.py also fetches and verifies the audio addon on the build machine. audio.cjs contains its bundled JavaScript adapter. Windows may require the x64 Visual C++ Redistributable for this addon. The compact stereo synthesizer remains available if the backend cannot load or VOYAGE_BASIC_AUDIO is set. M toggles sound. The default Linux tests use fallback audio. For silent graph tests install the matching Linux x64 GNU addon as audio-linux.node, then set VOYAGE_AUDIO_TEST=1 and run node controller.cjs and python pipetest.py.
+
 ## Scope
 
-This build carries the live 0.6 gameplay logic into a new host. The original HTML interfaces, interactive map, custom panorama import, browser performance reports, controller support, full Web Audio mix and family photograph are absent. The HUD, journal, sound synthesis and effects use new implementations. Flight includes first- and third-person control without a walkable cockpit. No Steamworks services or Xbox build are included.
+0.3 keeps the simulation and saves from 0.2. It uses a native route chart and HUD in place of the full browser menus. The original illustrated journal, family photo, browser benchmark dashboard and in-menu seed editor remain absent. Use the seed launch argument and frame-time export above. The package is unsigned. The live simulation, silent audio graph and rendering paths were exercised on Linux. Win32 startup, physical controller input, speaker output, the optional bindless driver path and target GPU performance still require Windows testing.

@@ -8,12 +8,12 @@ layout(location=5) in mat3 basis;
 uniform vec3 eye,forward,rightDir,upDir,anchor,sun;
 uniform float aspect,seconds,focal,span;
 uniform int pass;
-out vec3 P,N,base;
+out vec3 P,N,base,localPos;
 flat out int mat;
 void main(){
  mat=int(tint.w+.5);
  base=pow(tint.rgb/255.,vec3(2.2));
- P=center+basis*(vertex*extent);
+ localPos=basis*(vertex*extent);P=center+localPos;
  N=basis*(normal/max(extent,vec3(.0001)));
  if(mat==13||mat==4)P.x+=.045*sin(P.z+P.x*.4+seconds*1.6)*max(vertex.y+.5,0.);
 

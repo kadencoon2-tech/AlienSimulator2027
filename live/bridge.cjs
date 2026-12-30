@@ -26,7 +26,7 @@ function game(localStorage){
  function cue(f,end,d,v,noise,pan=0,lag=0){
   if(cues.length<8*7&&[f,end,d,v,pan,lag].every(Number.isFinite))cues.push(f,end,d,v,noise,pan,lag)
  }
- const navigator={},canvas={},requestAnimationFrame=()=>{},soundscape=new Proxy({
+ const navigator={},canvas={},requestAnimationFrame=()=>{},fallback=new Proxy({
   enabled:true,
   tone(f,d,v,lag=0,pan=0,mult=1){cue(f,f*mult,d,v,0,pan,lag)},
   hiss(f,end,d,v,lag=0,pan=0){cue(f,end,d,v,1,pan,lag)},
@@ -82,7 +82,8 @@ function game(localStorage){
   if(panel==='journal')lines.splice(0,5,seedName+'  /  '+el('rank').textContent,el('statTitle').textContent+'    '+el('xpText').textContent,el('routeNote').textContent,'1  STORY     2  MOSSBELL     3  EMBER     4  TIDEGLASS     5  SURVEY','Q / W / E   TRAIN STRIKE / SUIT / ARMOR      TAB   CLOSE')
   if(panel==='note')lines.splice(0,5,'VALE    /    THE THIRD BELL','The guard awaits you on the pine road.','Follow the blue banners into the woods.','E   Fold the letter','')
   const header=uint([0x32594f56,staticCount,end,refresh?1:0,mesh.animated.length,lights.length/8,hudOn?(vy?2:hud.cross.hidden?0:1):0,firstPerson])
-  const out=[header,floats([...params.slice(0,7),opt.night,opt.fogScale,params[7]?1:0,opt.motion?1:0,params[8]]),...lines.map(s=>text(hudOn||panel?s:'')),floats(lights),uint([cues.length/7]),floats(cues)]
+  const map=[x,z,a,hp/maxHP(),panel==='journal'?1:panel?2:0,track,vy?vy.charge:0,vy?vy.chain:0,...gates.slice(0,3).flatMap(g=>[g.x,g.z]),0,-5,-49,2.45,14,1.8]
+  const out=[header,floats(map),floats([...params.slice(0,7),opt.night,opt.fogScale,params[7]?1:0,opt.motion?1:0,params[8]]),...lines.map(s=>text(hudOn||panel?s:'')),floats(lights),uint([cues.length/7]),floats(cues)]
   cues.length=0
   for(const {loc,stream} of mesh.animated)out.push(uint([loc.start,stream.byteLength]),bytes(stream))
   out.push(bytes(rows.subarray(refresh?0:staticCount*20,end*20)))
@@ -90,16 +91,46 @@ function game(localStorage){
  }
  return pg.loading.then(()=>{
   if(!pg.ready)throw Error('Physics initialization failed')
-  pg.vyra.onCue=(kind,chain,pan)=>{
+  if(fx===fallback)pg.vyra.onCue=(kind,chain,pan)=>{
    const f=({throw:425,catch:820,perfect:1030,nova:126,fling:460,lock:610,equip:340,recall:295})[kind]
    if(f)cue(f,f*(kind==='throw'?.24:1.6+chain*.16),.32,.13,0,pan)
   }
   tap('Enter')
   const boot=Buffer.concat([uint([0x31594f56,mesh.vertices.length/6,mesh.index.length,mesh.parts.length,0]),floats([0,0,0,0,0]),bytes(mesh.vertices),bytes(mesh.index),uint(mesh.parts.flatMap(p=>[p.offset/4,p.count]))])
-  let prev=new Set()
+  let prev=new Set(),lastPad=0,selected=1
+
+
   function tick(input){
    innerWidth=canvas.clientWidth=input.w;innerHeight=canvas.clientHeight=input.h
    const curr=new Set(input.keys)
+   if(input.mute!=null&&fx===studio&&!!input.mute===fx.enabled)fx.mute()
+   const [buttons,lx,ly,rx,ry,lt,rt]=input.pad||[0,0,0,0,0,0,0]
+   const edge=buttons&~lastPad;lastPad=buttons
+   function bind(mask,code){if(buttons&mask)curr.add(code)}
+   bind(32,'Tab')
+   if(panel){
+    if(panel==='journal'){
+     if(edge&8192)curr.add('Tab')
+     if(edge&1)curr.add('Digit1')
+     if(edge&2)curr.add('Digit2')
+     if(edge&4)curr.add('Digit3')
+     if(edge&8)curr.add('Digit4')
+     if(edge&4096)curr.add('Digit5')
+     bind(256,'KeyQ');bind(512,'KeyW');bind(16384,'KeyE')
+    }else bind(4096,'KeyE')
+   }else{
+    bind(4096,'KeyE');bind(8192,'KeyX');bind(16384,'KeyF');bind(32768,'KeyV')
+    bind(64,'ShiftLeft');bind(128,'KeyY');bind(512,'Space');bind(256,'ControlLeft')
+    if(edge&4)selected=selected===1?5:selected-1
+    if(edge&8)selected=selected===5?1:selected+1
+    if(edge&12)curr.add('Digit'+selected)
+    if(buttons&3)input.wheel=(buttons&1?-1:1)*input.dt*420
+    if(rt>36)curr.add('Mouse0')
+    if(lt>36)curr.add('Mouse2')
+   }
+   const axis=v=>Math.sign(v)*Math.max(0,Math.abs(v)/32768-.18)/.82
+   padS=axis(lx);padF=axis(ly)
+   input.dx+=axis(rx)*input.dt*1130;input.dy-=axis(ry)*input.dt*850
    for(const code of prev)if(!curr.has(code))code.startsWith('Mouse')?handlers.mouseup({button:+code.at(-1)}):key(code,false)
    handlers.mousemove({target:canvas,movementX:input.dx,movementY:input.dy})
    for(const code of curr)if(!prev.has(code)){
@@ -131,9 +162,10 @@ function game(localStorage){
    if(input.wheel&&!panel)handlers.wheel({deltaY:input.wheel,preventDefault(){}})
    prev=curr
    if(!paused)advanceFrame(Math.min(.1,input.dt))
+   if(!paused)fx.update(x,z,max(rain,storm),{yaw:portraitRig.on?a+portraitRig.theta+PI:a,time:t,speed,cave:!!cave,night:moon,flight:aboard(),boost:run,indoors:abs(x)<3&&abs(z)<3,street:streetDistance(x,z),streetLamp:nearestLamp(x,z),crash:[14,1.8]})
    return render()
   }
-  return {boot,tick,state:()=>({x,z,flight:aboard(),vyra:pg.vyra.phase,bodies:pg.sim.bodies.size,stat:pg.sim.stat,third}),dispose:()=>{save();pg.sim.save();pg.sim.dispose()}}
+  return {boot,tick,pause:v=>fx.pause(v),state:()=>({audio:!!studio.effectPort,x,z,flight:aboard(),vyra:pg.vyra.phase,bodies:pg.sim.bodies.size,stat:pg.sim.stat,third}),dispose:()=>{studio.close();save();pg.sim.save();pg.sim.dispose()}}
  })
 }
 module.exports=()=>game(storage)
@@ -141,6 +173,7 @@ if(require.main===module)game(storage).then(async sim=>{
  process.stdout.write(sim.boot)
  const rl=require('readline').createInterface({input:process.stdin,terminal:false})
  for await(const line of rl){
+  if(line==='pause'||line==='resume'){sim.pause(line==='pause');continue}
   const output=sim.tick(JSON.parse(line))
   if(!process.stdout.write(output))await require('events').once(process.stdout,'drain')
  }

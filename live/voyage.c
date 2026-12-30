@@ -24,6 +24,8 @@ static Camera cam,home;
 static Object *scene,*visible;
 static Part parts[256];
 static U total,groups,counts[256],starts[256],instances,shade,shadow,sky,finish;
+static U aoFbo,aoTex,contactPass;
+static int outputW,outputH;
 static U mapFbo,mapTex,hdrFbo,hdrTex,zTex;
 static int width,height;
 static V forward,rightDir,upDir,anchor;
@@ -83,6 +85,7 @@ static void attrib(U slot,int size,int stride,size_t offset){
  glVertexAttribDivisor(slot,slot>=2);
 }
 #include "stream.h"
+#include "panorama.h"
 #include "environment.h"
 static void loadScene(void){
  FILE*f=input;
@@ -130,6 +133,18 @@ static void init(void){
  shade=program("shaders/scene.vert","shaders/scene.frag");
  shadow=program("shaders/scene.vert","shaders/depth.frag");
  sky=program("shaders/sky.vert","shaders/sky.frag");
+ contactPass=program("shaders/sky.vert","shaders/contacts.frag");
+ glGenFramebuffers(1,&aoFbo);
+ U normal;glGenTextures(1,&normal);glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,normal);
+ unsigned char tex[128*128*4];
+ for(int y=0;y<128;y++)for(int x=0;x<128;x++){
+  int i=(y*128+x)*4;
+  float u=x*.049087385f,v=y*.049087385f;
+  float a=.29f*sinf(24*u)*cosf(8*v)+.12f*cosf(31*u+9*v),b=.25f*cosf(24*v)*sinf(8*u);
+  tex[i]=128+127*a;tex[i+1]=128+127*b;tex[i+2]=128+127*sqrtf(1-a*a-b*b);tex[i+3]=255;
+ }
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,128,128,0,GL_RGBA,GL_UNSIGNED_BYTE,tex);
+ glGenerateMipmap(GL_TEXTURE_2D);glActiveTexture(GL_TEXTURE0);
  finish=program("shaders/sky.vert","shaders/finish.frag");
  glGenFramebuffers(1,&mapFbo);glGenFramebuffers(1,&hdrFbo);
  glBindFramebuffer(GL_FRAMEBUFFER,mapFbo);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
@@ -165,6 +180,9 @@ static void use(U p){
  glUniform1i(glGetUniformLocation(p,"radianceMap"),1);
  glUniform1i(glGetUniformLocation(p,"irradianceMap"),2);
  glUniform1i(glGetUniformLocation(p,"brdfLUT"),3);
+ glUniform1i(glGetUniformLocation(p,"customSky"),customSky);glUniform1i(glGetUniformLocation(p,"panorama"),8);
+ glUniform1i(glGetUniformLocation(p,"normalMap"),6);
+ glUniform1i(glGetUniformLocation(p,"contacts"),7);
  glUniform1i(glGetUniformLocation(p,"depthTex"),4);
  glUniform1i(glGetUniformLocation(p,"numLights"),lightCount);
  if(p==shade&&lightCount)glUniform4fv(glGetUniformLocation(p,"points[0]"),lightCount*2,pointData);
@@ -198,7 +216,7 @@ static U frame(int w,int h,float time){
  anchor=(V){roundf(cam.pos.x/3)*3,roundf(cam.pos.y/3)*3,roundf(cam.pos.z/3)*3};
  if(w!=width||h!=height){
   width=w;height=h;glBindFramebuffer(GL_FRAMEBUFFER,hdrFbo);
-  texture(&hdrTex,w,h,0);texture(&zTex,w,h,1);check();
+  texture(&hdrTex,w,h,0);texture(&zTex,w,h,1);check();glBindFramebuffer(GL_FRAMEBUFFER,aoFbo);texture(&aoTex,(w+1)/2,(h+1)/2,0);check();
  }
  glBindFramebuffer(GL_FRAMEBUFFER,mapFbo);glViewport(0,0,2048,2048);
  glEnable(GL_DEPTH_TEST);glClear(GL_DEPTH_BUFFER_BIT);use(shadow);
@@ -215,7 +233,10 @@ static U frame(int w,int h,float time){
  }else{glBindTexture(GL_TEXTURE_2D,mapTex);use(shade);n=draw(0);}
  if(total>fpStart){glDepthRange(0,.06);n+=draw(2);glDepthRange(0,1);}
  glBindFramebuffer(GL_FRAMEBUFFER,0);glActiveTexture(GL_TEXTURE4);glBindTexture(GL_TEXTURE_2D,zTex);glActiveTexture(GL_TEXTURE0);glDisable(GL_DEPTH_TEST);
- glBindTexture(GL_TEXTURE_2D,hdrTex);use(finish);glDrawArrays(GL_TRIANGLES,0,3);
+ glBindTexture(GL_TEXTURE_2D,hdrTex);glBindFramebuffer(GL_FRAMEBUFFER,aoFbo);
+ glViewport(0,0,(w+1)/2,(h+1)/2);use(contactPass);glDrawArrays(GL_TRIANGLES,0,3);
+ glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,outputW?outputW:w,outputH?outputH:h);
+ glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,aoTex);glActiveTexture(GL_TEXTURE0);use(finish);glDrawArrays(GL_TRIANGLES,0,3);
  if(glGetError()!=GL_NO_ERROR)fail("OpenGL error during frame");
  return n;
 }

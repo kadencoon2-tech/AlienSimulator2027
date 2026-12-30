@@ -1,6 +1,6 @@
 #version 330 core
 in vec2 uv;
-uniform sampler2D imageMap,depthTex;
+uniform sampler2D imageMap,depthTex,contacts;
 uniform vec3 pan;
 uniform float quality;
 out vec4 result;
@@ -23,21 +23,14 @@ vec3 smoothEdges(vec2 p){
 void main(){
  vec2 p=.5+.5*uv,px=1./vec2(textureSize(imageMap,0));
  vec3 x=smoothEdges(p);
+ vec4 effects=texture(contacts,p);
+ x=x*effects.a+effects.rgb;
  if(quality>.5){
-  float z=.04/(1.0002-texture(depthTex,p).r);
-  float ao=0.;vec3 bright=vec3(0);
-  for(int i=0;i<12;i++){
-   vec2 dir=vec2(cos(2.4*float(i)),sin(2.4*float(i)))*px;
-   float r=(float(i)+1.)/12.;
-   float dz=z-.04/(1.0002-texture(depthTex,p+dir*r*clamp(82./z,3.,34.)).r);
-   ao+=smoothstep(.02,.13,dz)*(1.-smoothstep(.18,.82,dz));
-   bright+=max(vec3(0),texture(imageMap,p+dir*r*14.).rgb-1.3);
-  }
-  x=x*(1.-ao*.034)+min(bright,vec3(24))*.017;
   vec2 blur=clamp(pan.xy*.13,vec2(-.006),vec2(.006));
   x=.76*x+.12*(texture(imageMap,p+blur).rgb+texture(imageMap,p-blur).rgb);
  }
  x*=.96-.078*dot(uv,uv);
  vec3 c=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);
- result=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);
+ c=clamp(c,0.,1.);
+ result=vec4(mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c)),1);
 }

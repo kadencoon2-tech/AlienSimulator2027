@@ -1,3 +1,4 @@
+static PFNGLGENERATEMIPMAPPROC glGenerateMipmap;
 static PFNGLMULTIDRAWELEMENTSINDIRECTPROC glMultiDrawElementsIndirect;
 static PFNGLBINDBUFFERBASEPROC glBindBufferBase;
 static PFNGLMEMORYBARRIERPROC glMemoryBarrier;
@@ -38,6 +39,7 @@ static PFNGLUSEPROGRAMPROC glUseProgram;
 static PFNGLVERTEXATTRIBDIVISORPROC glVertexAttribDivisor;
 static PFNGLVERTEXATTRIBPOINTERPROC glVertexAttribPointer;
 static void loadGL(void){
+ glGenerateMipmap=(PFNGLGENERATEMIPMAPPROC)wglGetProcAddress("glGenerateMipmap");if(!glGenerateMipmap)fail("OpenGL 3.3 required");
  glMultiDrawElementsIndirect=(PFNGLMULTIDRAWELEMENTSINDIRECTPROC)wglGetProcAddress("glMultiDrawElementsIndirect");
  glBindBufferBase=(PFNGLBINDBUFFERBASEPROC)wglGetProcAddress("glBindBufferBase");
  glMemoryBarrier=(PFNGLMEMORYBARRIERPROC)wglGetProcAddress("glMemoryBarrier");
