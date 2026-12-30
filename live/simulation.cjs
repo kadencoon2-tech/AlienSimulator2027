@@ -9563,7 +9563,7 @@ requestAnimationFrame(frame)
   }
   return j/20
  }
- let oldZone=-2,staticCount=0
+ let inputHistory=0,oldZone=-2,staticCount=0
  function render(){
   world.length=base;drawScene();display()
   const opt=params.at(-1),zone=opt.zone,zoneId=zone?zone.start:-1
@@ -9588,9 +9588,25 @@ requestAnimationFrame(frame)
   if(!hud.vitals.hidden)lines[0]+='   '+hud.hp.textContent+'   '+hud.coin.textContent
   if(panel==='journal')lines.splice(0,5,seedName+'  /  '+el('rank').textContent,el('statTitle').textContent+'    '+el('xpText').textContent,el('routeNote').textContent,'1  STORY     2  MOSSBELL     3  EMBER     4  TIDEGLASS     5  SURVEY','Q / W / E   TRAIN STRIKE / SUIT / ARMOR      TAB   CLOSE')
   if(panel==='note')lines.splice(0,5,'VALE    /    THE THIRD BELL','The guard awaits you on the pine road.','Follow the blue banners into the woods.','E   Fold the letter','')
-  const header=uint([0x32594f56,staticCount,end,refresh?1:0,mesh.animated.length,lights.length/8,hudOn?(vy?2:hud.cross.hidden?0:1):0,firstPerson])
+  const header=uint([0x34594f56,staticCount,end,refresh?1:0,mesh.animated.length,lights.length/8,hudOn?(vy?2:hud.cross.hidden?0:1):0,firstPerson])
   const map=[x,z,a,hp/maxHP(),panel==='journal'?1:panel?2:0,track,vy?vy.charge:0,vy?vy.chain:0,...gates.slice(0,3).flatMap(g=>[g.x,g.z]),0,-5,-49,2.45,14,1.8]
-  const out=[header,floats(map),floats([...params.slice(0,7),opt.night,opt.fogScale,params[7]?1:0,opt.motion?1:0,params[8]]),...lines.map(s=>text(hudOn||panel?s:'')),floats(lights),uint([cues.length/7]),floats(cues)]
+  // Fixed-width display data. Authoritative inventory and routes stay in the simulation.
+  const value=id=>el(id).textContent||''
+  const progress=id=>parseFloat(el(id).style.width)||0
+  const unlocked=[0,1,2,3].map(i=>known(i)?1:0)
+  const history=panel==='journal'?[...data.keys()].filter(k=>k.startsWith('alienSim01.world.')).map(k=>canonicalSeed(k.slice(17))).filter(Boolean).sort():[]
+  const detail=[seedName,value('points'),value('recent'),value('sightings'),
+   ...gear.map((v,i)=>(v?grades[v]+' '+slots[i]:[level?'Tuned emitter':'Pulse emitter','Dermal layer','Wrist shield'][i])+'   /   +'+bonus(i)+[' strike',' HP',' armor'][i]),
+   ...survey.map((s,i)=>known(i)?s[2]+' / '+s[4]:['West beach','Cottage trail','East beach','Beyond the pines'][i]),
+   value('vName'),value('vNote'),value('vTag'),el('duel').hidden?'':value('enemyName'),
+   el('finding').hidden?'':value('foundName'),value('foundDesc'),value('foundXP'),value('lootToast'),
+   hud.speech.hidden?'':hud.talker.textContent,skies[look]+' / '+mist[fogMode]+' fog',
+   ...Array.from({length:8},(_,i)=>history[(inputHistory+i)%history.length]||'')]
+  const gauges=[xp%100,...unlocked,progress('enemyBar'),el('progress').hidden?0:progress('progressLine'),
+   100-(+el('vProgress').style.strokeDashoffset||0),vy&&!el('vCue').hidden?1:0,
+   vy&&!el('vAim').hidden?parseFloat(el('vAim').style.left):-1,parseFloat(el('vAim').style.top)||0,
+   history.length,...perks,points()]
+  const out=[header,floats(map),floats([...params.slice(0,7),opt.night,opt.fogScale,params[7]?1:0,opt.motion?1:0,params[8]]),...lines.map(s=>text(hudOn||panel?s:'')),floats(gauges),...detail.map(v=>text(v)),floats(lights),uint([cues.length/7]),floats(cues)]
   cues.length=0
   for(const {loc,stream} of mesh.animated)out.push(uint([loc.start,stream.byteLength]),bytes(stream))
   out.push(bytes(rows.subarray(refresh?0:staticCount*20,end*20)))
@@ -9610,6 +9626,11 @@ requestAnimationFrame(frame)
   function tick(input){
    innerWidth=canvas.clientWidth=input.w;innerHeight=canvas.clientHeight=input.h
    const curr=new Set(input.keys)
+   inputHistory=Math.max(0,input.history|0)
+   if(input.action==='quick')pg.quick()
+   if(input.action==='beach')pg.travel(false)
+   if(panel==='journal'&&['spot0','spot1'].includes(input.action))el(input.action).onclick()
+   if(input.action==='story'&&!panel)pg.travel(false)
    if(input.mute!=null&&fx===studio&&!!input.mute===fx.enabled)fx.mute()
    const [buttons,lx,ly,rx,ry,lt,rt]=input.pad||[0,0,0,0,0,0,0]
    const edge=buttons&~lastPad;lastPad=buttons

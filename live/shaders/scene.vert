@@ -8,10 +8,10 @@ layout(location=5) in mat3 basis;
 uniform vec3 eye,forward,rightDir,upDir,anchor,sun;
 uniform float aspect,seconds,focal,span;
 uniform int pass;
-out vec3 P,N,base,localPos;
+out vec3 P,N,base,localPos;out vec2 photoUV;
 flat out int mat;
 void main(){
- mat=int(tint.w+.5);
+ photoUV=vertex.xy+.5;mat=int(tint.w+.5);
  base=pow(tint.rgb/255.,vec3(2.2));
  localPos=basis*(vertex*extent);P=center+localPos;
  N=basis*(normal/max(extent,vec3(.0001)));

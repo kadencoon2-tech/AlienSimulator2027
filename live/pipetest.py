@@ -15,8 +15,8 @@ with TemporaryDirectory() as tmp:
   p.stdin.write((json.dumps(dict(w=1280,h=720,dt=.033,dx=0,dy=0,wheel=0,keys=keys))+'\n').encode())
   p.stdin.flush()
   magic,base,total,refresh,poses,lights,ui,fp=struct.unpack('<8I',read(32))
-  assert magic==0x32594f56 and total>=fp>=base and poses
-  read(80);read(48);labels=read(600);read(lights*32)
+  assert magic==0x34594f56 and total>=fp>=base and poses
+  read(80);read(48);labels=read(600);read(64+29*120);read(lights*32)
   read(28*struct.unpack('<I',read(4))[0])
   for i in range(poses):
    off,size=struct.unpack('<II',read(8))

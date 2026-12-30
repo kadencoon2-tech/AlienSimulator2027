@@ -7,12 +7,12 @@
 static HANDLE child,control;
 static wchar_t work[512],root[512];
 static void releaseGame(void){
- if(control)CloseHandle(control);
- if(child){WaitForSingleObject(child,2500);CloseHandle(child);}
+ if(control){CloseHandle(control);control=NULL;}
+ if(child){WaitForSingleObject(child,5000);CloseHandle(child);child=NULL;}
  if(!work[0])return;
  for(int i=0;resources[i];i++)DeleteFileW(resources[i]);
  RemoveDirectoryW(L"Lighting");RemoveDirectoryW(L"shaders");
- SetCurrentDirectoryW(root);RemoveDirectoryW(work);
+ SetCurrentDirectoryW(root);RemoveDirectoryW(work);work[0]=0;
 }
 static void unpack(void){
  wchar_t exe[1024],base[400];DWORD n=GetModuleFileNameW(NULL,exe,1024);
@@ -61,10 +61,15 @@ static void launch(void){
 static int wheel,guide,muted;
 #include "controls.h"
 static unsigned char latched[256];
-static int held(int key){return latched[key]||(key!=VK_F7&&!!(GetAsyncKeyState(key)&0x8000));}
+static int held(int key){if(key==VK_LBUTTON&&ignoreClick)return 0;if(guide)return latched[key];if(routeKey==key)return 1;if(cover||(statusData[4]==1&&tabPage==4)||(statusData[4]&&key==VK_LBUTTON))return 0;return latched[key]||(key!=VK_F7&&!!(GetAsyncKeyState(key)&0x8000));}
 static void updateGame(HWND w,float dt,int width,int height){
- POINT p,q;center(w,&p);GetCursorPos(&q);SetCursorPos(p.x,p.y);
- char msg[4096];int n=snprintf(msg,sizeof msg,"{\"w\":%d,\"h\":%d,\"dx\":%ld,\"dy\":%ld,\"dt\":%.6f,\"wheel\":%d,\"mute\":%d,\"pad\":[%u,%d,%d,%d,%d,%u,%u],\"keys\":[",width,height,q.x-p.x,q.y-p.y,dt,wheel,muted,pad.wButtons,pad.sThumbLX,pad.sThumbLY,pad.sThumbRX,pad.sThumbRY,pad.bLeftTrigger,pad.bRightTrigger);
+ POINT p,q;center(w,&p);GetCursorPos(&q);
+ if(guide||cover||statusData[4]||routeKey||ignoreClick){q=p;}else SetCursorPos(p.x,p.y);
+ XINPUT_GAMEPAD state=pad;
+ if(guide||cover||ignorePad||(statusData[4]==1&&tabPage==4))memset(&state,0,sizeof state);
+ if(!(pad.wButtons&4096))ignorePad=0;
+ char msg[4096];int n=snprintf(msg,sizeof msg,"{\"w\":%d,\"h\":%d,\"dx\":%ld,\"dy\":%ld,\"dt\":%.6f,\"wheel\":%d,\"action\":\"%s\",\"history\":%d,\"mute\":%d,\"pad\":[%u,%d,%d,%d,%d,%u,%u],\"keys\":[",width,height,q.x-p.x,q.y-p.y,dt,wheel,actionName,historyIndex,muted,state.wButtons,state.sThumbLX,state.sThumbLY,state.sThumbRX,state.sThumbRY,state.bLeftTrigger,state.bRightTrigger);
+ if(!(GetAsyncKeyState(VK_LBUTTON)&0x8000))ignoreClick=0;
  wheel=0;int first=1;
  #define ADD(code) do{n+=snprintf(msg+n,sizeof(msg)-n,"%s\"%s\"",first?"":",",code);first=0;}while(0)
  for(int k='0';k<='9';k++)if(held(k)){char name[]="Digit0";name[5]=k;ADD(name);}
@@ -75,5 +80,8 @@ static void updateGame(HWND w,float dt,int width,int height){
  memset(latched,0,sizeof latched);
  memcpy(msg+n,"]}\n",3);DWORD written;
  if(!WriteFile(control,msg,n+3,&written,NULL)||written!=n+3)fail("Lost simulation channel");
- liveUpdate();
+ int wasPanel=statusData[4]!=0;liveUpdate();
+ routeKey=0;actionName[0]=0;
+ if(seedPending){snprintf(seedEdit,25,"%.24s",detail[21]);seedPending=0;}
+ if(!statusData[4]&&!cover){tabPage=0;if(wasPanel)centerMouse(w);}
 }

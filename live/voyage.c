@@ -152,10 +152,19 @@ static void init(void){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_COMPARE_MODE,GL_NONE);check();
 }
 static float dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+static float cascade;
 static int inside(Object *o,int light){
  V p=o->pos,d={p.x-cam.pos.x,p.y-cam.pos.y,p.z-cam.pos.z};
  float r=.92f*sqrtf(dot(o->size,o->size))+.08f;
- if(light)return dot(d,d)<(105+r)*(105+r)&&o->mat!=8&&o->mat!=6;
+ if(light){
+  if(o->mat==8||o->mat==6)return 0;
+  // Orthonormal light axes for the current sun (-2,2,1). Pad snap and wind.
+  V q={p.x-anchor.x,p.y-anchor.y,p.z-anchor.z};
+  float margin=cascade+r+.18f;
+  return fabsf(q.x+2*q.z)<2.236068f*margin &&
+         fabsf(4*q.x+5*q.y-2*q.z)<6.708205f*margin &&
+         fabsf(-2*q.x+2*q.y+q.z)<3*(100.18f+r);
+ }
  float z=dot(d,forward),t=width/(focal*height);
  return z+r>.04f&&z-r<195&&fabsf(dot(d,rightDir))<z*t+r*sqrtf(1+t*t)&&fabsf(dot(d,upDir))<z/focal+sqrtf(1+1/(focal*focal))*r;
 }
@@ -196,9 +205,15 @@ static U draw(int light){
  U lo=light==2?fpStart:0,hi=light==2?total:fpStart;
  if(lo==hi)return 0;
  memset(counts,0,sizeof counts);
- for(U i=lo;i<hi;i++)if(light==2||inside(scene+i,light))counts[(U)scene[i].shape]++;
+ static U selected[65536];U num=0;
+ for(U i=lo;i<hi;i++)if(light==2||inside(scene+i,light)){
+  selected[num++]=i;counts[(U)scene[i].shape]++;
+ }
  for(U i=0;i<groups;i++){cursor[i]=starts[i]=n;n+=counts[i];}
- for(U i=lo;i<hi;i++)if(light==2||inside(scene+i,light))visible[cursor[(U)scene[i].shape]++]=scene[i];
+ for(U j=0;j<num;j++){Object *o=scene+selected[j];visible[cursor[(U)o->shape]++]=*o;}
+#ifdef VOY_PROFILE
+ if(light==1)fprintf(stderr,"%u ",n);
+#endif
  glBindBuffer(GL_ARRAY_BUFFER,instances);
  glBufferData(GL_ARRAY_BUFFER,n*80,visible,GL_STREAM_DRAW);
  for(U i=0;i<groups;i++)if(counts[i]){
@@ -220,8 +235,8 @@ static U frame(int w,int h,float time){
  }
  glBindFramebuffer(GL_FRAMEBUFFER,mapFbo);glViewport(0,0,2048,2048);
  glEnable(GL_DEPTH_TEST);glClear(GL_DEPTH_BUFFER_BIT);use(shadow);
- glUniform1f(glGetUniformLocation(shadow,"span"),12);draw(1);
- glViewport(2048,0,2048,2048);glUniform1f(glGetUniformLocation(shadow,"span"),56);draw(1);
+ glUniform1f(glGetUniformLocation(shadow,"span"),cascade=12);draw(1);
+ glViewport(2048,0,2048,2048);glUniform1f(glGetUniformLocation(shadow,"span"),cascade=56);draw(1);
  glBindFramebuffer(GL_FRAMEBUFFER,hdrFbo);glViewport(0,0,w,h);
  glClear(GL_DEPTH_BUFFER_BIT);glDisable(GL_DEPTH_TEST);use(sky);glDrawArrays(GL_TRIANGLES,0,3);
  glEnable(GL_DEPTH_TEST);U n;

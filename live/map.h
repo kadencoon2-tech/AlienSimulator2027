@@ -17,5 +17,5 @@ static void chart(int w,int h){
  }
  float a=statusData[2];glColor3f(1,.86,.36);glBegin(GL_TRIANGLES);
  for(int i=-1;i<=1;i++){float t=a+2.44f*i;glVertex2f(px+11*sinf(t),py-11*cosf(t));}glEnd();
- label(32,120,"ISLAND CHART     /     10 m grid     /     North up",1);
+ label(w*65/100,h*78/100,"10 m grid     /     North up",1);
 }

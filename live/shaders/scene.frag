@@ -1,5 +1,5 @@
 #version 330 core
-in vec3 P,N,base,localPos;
+in vec3 P,N,base,localPos;in vec2 photoUV;
 flat in int mat;
 uniform sampler2D depthMap,normalMap;
 #ifdef VOY_HANDLES
@@ -76,6 +76,19 @@ void main(){
  vec3 v=normalize(eye-P),n=normalize(N);
  if(dot(n,v)<0.)n=-n;
  vec3 a=base;
+ // A miniature paper-cut family keepsake drawn directly on the brass frame.
+ if(mat==10){
+  vec2 p=photoUV;
+  a=mix(vec3(.93,.47,.23),vec3(.12,.36,.51),p.y);
+  if(distance(p,vec2(.73,.72))<.14)a=vec3(1,.83,.42);
+  if(p.y<.34+.015*sin(12.*p.x))a=vec3(.035,.27,.29);
+  if(p.y<.18+.04*cos(p.x*6.))a=vec3(.48,.29,.12);
+  for(int i=0;i<3;i++){
+   vec2 d=p-vec2(.28+.22*float(i),i==1?.39:i==0?.63:.57);
+   if(length(d)<.068||(d.y<-.06&&p.y>.09&&abs(d.x)<.072-.07*d.y))a=vec3(.043,.028,.052);
+  }
+  if(min(min(p.x,1.-p.x),min(p.y,1.-p.y))<.034)a=vec3(.94,.85,.61);
+ }
  float r=.72,m=0.;
  if(mat==16){r=.24;a=mix(a,vec3(.29,.36,.35),.6);}
  if(mat==17||mat==21||mat==25){r=.16;m=.66;}

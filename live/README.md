@@ -1,6 +1,12 @@
-# Alien Simulator · Voyage 0.3
+# Alien Simulator · Voyage 0.4
 
-Windows x64 development build. Start AlienSimulator_Voyage_0.3.exe. The host unpacks the simulation, runtime, notices, shaders and lighting data to a temporary session under %LOCALAPPDATA%\Voyage02, starts a local Node 22 child process for the simulation and opens fullscreen. It removes the session on normal exit. Allow about 100 MB of working disk space. No network connection or installed Node runtime is needed to play. The file is unsigned. Use Steam's Add a Non-Steam Game option for a local shortcut.
+Windows x64 development build. Start AlienSimulator_Voyage_0.4.exe. The host unpacks the simulation, runtime, notices, shaders and lighting data to a temporary session under %LOCALAPPDATA%\Voyage02, starts a local Node 22 child process for the simulation and opens fullscreen. It removes the session on normal exit. Allow about 100 MB of working disk space. No network connection or installed Node runtime is needed to play. The file is unsigned. Use Steam's Add a Non-Steam Game option for a local shortcut.
+
+## Title and illustrated journal
+
+Click a title entry or use Up/Down and Enter. On a controller use the D-pad and A. H opens the guide, T inside the guide returns to the title without resetting the running world. Open the journal with Tab or View. Use Left/Right, Y on a controller, or the five page tabs. Click pins on the route chart. Use 6 or 7 on Sightings to pin Harbor Lane or the crash site. The equipment page shows learned bonuses and equipment. The wildlife cards reveal rewards after scanning each species. The sealed note opens during the cottage story.
+
+On Islands, type up to 24 letters, digits or hyphens. F5 generates a seed. Up/Down cycles saved islands. Enter saves, closes the current session and relaunches the same executable with the chosen seed. On the controller, X generates a seed and A travels on this page. Tab or B cancels. Existing 0.3 saves remain in Voyage02. The native menu artwork is drawn in code. The frame at the cottage contains an original illustration instead of the private photo.
 
 ## Try the first five minutes
 
@@ -32,7 +38,7 @@ Run node keys.cjs, python pipetest.py and node replay.cjs. For offscreen Linux t
 
 The offscreen replay checks the live renderer and eight scene states without the Win32 HUD. The Windows executable has been cross-compiled and its payload verified. A Windows gameplay run and RTX performance measurements are outstanding.
 
-## 0.3 controls and rendering
+## 0.4 controls and rendering
 
 Use an Xbox-compatible XInput controller. The left stick moves and the right stick looks. Click the sticks to sprint and orbit. A interacts, B toggles flight, X equips VYRA and Y switches views. RT casts or uses a tool and LT recalls or inspects. LB descends or crouches and RB jumps or rises. The D-pad cycles tools horizontally and adjusts reach vertically. Start opens the guide. View opens the route chart. On the chart, use the D-pad to select routes, A for wildlife, LB/RB/X for training and B to close.
 
@@ -42,6 +48,10 @@ F3 shows FPS and internal resolution. F8 starts a frame-interval capture and F9 
 
 The original spatial sound graph and VYRA effects use node-web-audio-api 1.0.7 with the coastal field recording. runtime.py also fetches and verifies the audio addon on the build machine. audio.cjs contains its bundled JavaScript adapter. Windows may require the x64 Visual C++ Redistributable for this addon. The compact stereo synthesizer remains available if the backend cannot load or VOYAGE_BASIC_AUDIO is set. M toggles sound. The default Linux tests use fallback audio. For silent graph tests install the matching Linux x64 GNU addon as audio-linux.node, then set VOYAGE_AUDIO_TEST=1 and run node controller.cjs and python pipetest.py.
 
-## Scope
+## Performance and validation
 
-0.3 keeps the simulation and saves from 0.2. It uses a native route chart and HUD in place of the full browser menus. The original illustrated journal, family photo, browser benchmark dashboard and in-menu seed editor remain absent. Use the seed launch argument and frame-time export above. The package is unsigned. The live simulation, silent audio graph and rendering paths were exercised on Linux. Win32 startup, physical controller input, speaker output, the optional bindless driver path and target GPU performance still require Windows testing.
+Record on the street with F8. End with F9 and press H to see median, p95, p99 and the number of frames over 25 ms. Intervals include presentation and simulation. The controller waits four healthy sampling intervals before increasing resolution. Menus skip the 3D passes. Each shadow cascade filters casters against its own light-space bounds. The CPU now computes visibility once per object per pass and reuses it for batching.
+
+The initial replay view submitted 3,442 and 11,928 casters instead of 15,161 twice. That measures submitted instances, not FPS. Define VOY_PROFILE to log counts. Run node journal.cjs for journal data and seed persistence. Run the remaining tests above against this version of the stream.
+
+This is a native reinterpretation of the 0.6 menus. The original photograph and browser-only profiling metrics are excluded. Windows startup, physical controller input, display scaling, speaker output, optional bindless support and RTX performance still need hardware verification.

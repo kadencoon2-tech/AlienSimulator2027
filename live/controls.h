@@ -1,4 +1,5 @@
 #include <xinput.h>
+#include "menus.h"
 static XINPUT_GAMEPAD pad;
 static int connected,stats;
 static float fps=60;
@@ -11,7 +12,7 @@ static void pollController(void){
   connected=0;memset(&pad,0,sizeof pad);slot=(slot+1)%4;retry=now+250;return;
  }
  connected=1;pad=state.Gamepad;
- if(pad.wButtons&~previous&XINPUT_GAMEPAD_START)guide=!guide;
+ if(pad.wButtons&~previous&XINPUT_GAMEPAD_START)guide=!guide;else menuPad(pad.wButtons&~previous);
 }
 static void pauseSound(int paused){
  static int before=0;
